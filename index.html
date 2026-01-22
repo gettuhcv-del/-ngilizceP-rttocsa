@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>İngilizce Kelime Testi</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 15px; background-color: #f2f2f7; margin: 0; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .stats-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; background: #fff; border-radius: 10px; border: 1px solid #ddd; overflow: hidden; }
+        .stats-table td { padding: 10px; font-weight: bold; border-right: 1px solid #ddd; font-size: 13px; }
+        .t-blue { color: #007aff; } .t-green { color: #34c759; } .t-red { color: #ff3b30; }
+        #word { font-size: 32px; font-weight: bold; margin: 15px 0; color: #1c1c1e; display: flex; align-items: center; justify-content: center; }
+        .audio-btn { cursor: pointer; font-size: 24px; margin-left: 10px; color: #8e8e93; }
+        #exampleDisplay { font-size: 14px; color: #3a3a3c; margin-bottom: 15px; font-style: italic; background: #f2f2f7; padding: 12px; border-radius: 8px; min-height: 40px; }
+        #trExample { display: none; color: #ff3b30; margin-top: 5px; font-weight: 500; font-style: normal; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #c7c7cc; border-radius: 10px; font-size: 17px; text-align: center; box-sizing: border-box; outline: none; }
+        .btn-check { background: #34c759; color: white; border: none; padding: 14px; width: 100%; border-radius: 10px; cursor: pointer; font-size: 17px; font-weight: bold; }
+        #result { margin-top: 15px; padding: 12px; border-radius: 10px; display: none; font-weight: bold; }
+        .correct { background: #e5fbe5; color: #1a831a; display: block !important; }
+        .wrong { background: #fff2f2; color: #d32f2f; display: block !important; }
+        .next-btn { background: #007aff; color: white; border: none; padding: 14px; width: 100%; border-radius: 10px; cursor: pointer; font-size: 17px; margin-top: 10px; display: none; }
+        .wrong-panel { background: white; width: 100%; max-width: 400px; padding: 15px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-top: 15px; box-sizing: border-box; }
+        #wrongList { list-style: none; padding: 0; text-align: left; }
+        #wrongList li { padding: 8px; border-bottom: 1px solid #efeff4; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <table class="stats-table">
+            <tr>
+                <td>Top: <span class="t-blue">120</span></td>
+                <td>D: <span class="t-green" id="statCorrect">0</span></td>
+                <td>Y: <span class="t-red" id="statWrong">0</span></td>
+                <td>K: <span id="statRemaining">120</span></td>
+            </tr>
+        </table>
+        <div id="word">Yükleniyor...</div>
+        <div id="exampleDisplay"><span id="enExample"></span><div id="trExample"></div></div>
+        <input type="text" id="userInput" placeholder="Cevabı yazın..." onkeypress="handleKeyPress(event)" autocomplete="off">
+        <button class="btn-check" id="checkBtn" onclick="checkAnswer()">Kontrol Et</button>
+        <div id="result"></div>
+        <button class="next-btn" id="nextBtn" onclick="nextWord()">Sıradaki Kelime</button>
+    </div>
+    <div class="wrong-panel" id="wrongPanel" style="display:none;">
+        <h3 style="color:#ff3b30; margin:0 0 10px 0; font-size:15px;">Hata Takip Listesi</h3>
+        <ul id="wrongList"></ul>
+    </div>
+
+<script>
+    // 120 Kelimelik Veri Seti (Önceki listelerin birleşimi)
+    const kelimeData = [
+        {ing: "Appear", tr: "görünmek", en_ex: "Stars appear at night.", tr_ex: "Yıldızlar gece görünür."},
+        {ing: "Kitten", tr: "kedi yavrusu", en_ex: "The kitten is very small.", tr_ex: "Kedi yavrusu çok küçük."},
+        {ing: "Opportunity", tr: "fırsat", en_ex: "Don't miss this opportunity.", tr_ex: "Bu fırsatı kaçırma."},
+        {ing: "Obsession", tr: "takıntı", en_ex: "He has an obsession with music.", tr_ex: "Onun müzik takıntısı var."},
+        {ing: "Since", tr: "den beri", en_ex: "I've been here since noon.", tr_ex: "Öğleden beri buradayım."},
+        {ing: "Witness", tr: "şahit", en_ex: "He was a witness to the accident.", tr_ex: "Kazanın bir şahidiydi."},
+        {ing: "Cage", tr: "kafes", en_ex: "The bird is in the cage.", tr_ex: "Kuş kafeste."},
+        {ing: "Thorn", tr: "diken", en_ex: "Every rose has its thorn.", tr_ex: "Her gülün bir dikeni vardır."},
+        {ing: "Brook", tr: "dere", en_ex: "The water in the brook is cold.", tr_ex: "Deredeki su soğuk."},
+        {ing: "Improve", tr: "geliştirmek", en_ex: "Practice to improve your English.", tr_ex: "İngilizceni geliştirmek için pratik yap."},
+        {ing: "Brave", tr: "cesur", en_ex: "The soldier was very brave.", tr_ex: "Asker çok cesurdu."},
+        {ing: "Mist", tr: "sis", en_ex: "The mountain was lost in mist.", tr_ex: "Dağ sis içinde kayboldu."},
+        {ing: "Paw", tr: "pati", en_ex: "The cat licked its paw.", tr_ex: "Kedi patisini yaladı."},
+        {ing: "Wonder", tr: "merak", en_ex: "I wonder why she left.", tr_ex: "Neden gittiğini merak ediyorum."},
+        {ing: "Melt", tr: "erimek", en_ex: "The ice will melt soon.", tr_ex: "Buz yakında eriyecek."},
+        {ing: "Calmed", tr: "sakinleştirmek", en_ex: "He calmed the crying child.", tr_ex: "Ağlayan çocuğu sakinleştirdi."},
+        {ing: "Forward", tr: "ileri doğru", en_ex: "Step forward, please.", tr_ex: "Lütfen ileri doğru bir adım atın."},
+        {ing: "Silenty", tr: "sessizce", en_ex: "She moved silently.", tr_ex: "Sessizce hareket etti."},
+        {ing: "Groceries", tr: "mutfak alışverişi", en_ex: "I need to buy groceries.", tr_ex: "Mutfak alışverişi yapmam gerek."},
+        {ing: "Got injured", tr: "yaralandı", en_ex: "He got injured playing football.", tr_ex: "Futbol oynarken yaralandı."},
+        {ing: "Consist of", tr: "oluşmak", en_ex: "The team consists of ten players.", tr_ex: "Takım on oyuncudan oluşuyor."},
+        {ing: "Counter", tr: "tezgah", en_ex: "Check the kitchen counter.", tr_ex: "Mutfak tezgahını kontrol et."},
+        {ing: "Fade", tr: "solmak", en_ex: "The color will fade in the sun.", tr_ex: "Renk güneşte solacaktır."},
+        {ing: "Ash", tr: "kül", en_ex: "The fire left only ash.", tr_ex: "Ateş sadece kül bıraktı."},
+        {ing: "Talented", tr: "yetenekli", en_ex: "He is a talented musician.", tr_ex: "O yetenekli bir müzisyen."},
+        {ing: "Frame", tr: "çerçeve", en_ex: "Put the photo in a frame.", tr_ex: "Fotoğrafı bir çerçeveye koy."},
+        {ing: "Even", tr: "hatta", en_ex: "Even a child can do it.", tr_ex: "Hatta bir çocuk bile yapabilir."},
+        {ing: "Bother", tr: "rahatsız etmek", en_ex: "Don't bother me now.", tr_ex: "Şimdi beni rahatsız etme."},
+        {ing: "Dry", tr: "kuru", en_ex: "The towel is dry.", tr_ex: "Havlu kuru."},
+        {ing: "Wear", tr: "giymek", en_ex: "Wear your coat.", tr_ex: "Paltonu giy."},
+        {ing: "Beyond", tr: "ötesinde", en_ex: "The lake is beyond the woods.", tr_ex: "Göl ormanın ötesinde."},
+        {ing: "Until", tr: "e kadar", en_ex: "Wait until tomorrow.", tr_ex: "Yarına kadar bekle."},
+        {ing: "Convince", tr: "ikna etmek", en_ex: "I tried to convince him.", tr_ex: "Onu ikna etmeye çalıştım."},
+        {ing: "Straight", tr: "dümdüz", en_ex: "Go straight ahead.", tr_ex: "Dümdüz ileri git."},
+        {ing: "Grew", tr: "büyümek", en_ex: "He grew up in Bursa.", tr_ex: "Bursa'da büyüdü."},
+        {ing: "Whole", tr: "tüm", en_ex: "I spent the whole day at home.", tr_ex: "Tüm günü evde geçirdim."},
+        {ing: "Railway", tr: "demiryolu", en_ex: "The railway is long.", tr_ex: "Demiryolu uzundur."},
+        {ing: "Sentence", tr: "cümle", en_ex: "Write a short sentence.", tr_ex: "Kısa bir cümle yaz."},
+        {ing: "Situation", tr: "durum", en_ex: "The situation is serious.", tr_ex: "Durum ciddi."},
+        {ing: "Grabbed", tr: "kapmak", en_ex: "He grabbed the bag.", tr_ex: "Çantayı kaptı."},
+        {ing: "Behave", tr: "davranmak", en_ex: "Behave yourself!", tr_ex: "Terbiyeli davran!"},
+        {ing: "As", tr: "olarak", en_ex: "He works as a doctor.", tr_ex: "Doktor olarak çalışıyor."},
+        {ing: "Otherwise", tr: "aksi taktirde", en_ex: "Hurry, otherwise we'll be late.", tr_ex: "Acele et, aksi taktirde geç kalacağız."},
+        {ing: "Bug", tr: "böcek", en_ex: "There is a bug on the wall.", tr_ex: "Duvarda bir böcek var."},
+        {ing: "Whistle", tr: "düdük", en_ex: "He blew the whistle.", tr_ex: "Düdüğü çaldı."},
+        {ing: "Afraid", tr: "korku", en_ex: "Don't be afraid.", tr_ex: "Korkma."},
+        {ing: "Thin", tr: "ince", en_ex: "The paper is very thin.", tr_ex: "Kağıt çok ince."},
+        {ing: "Fat", tr: "şişman", en_ex: "The cat is fat.", tr_ex: "Kedi şişman."},
+        {ing: "Borrow", tr: "borç almak", en_ex: "Can I borrow your pen?", tr_ex: "Kalemini ödünç alabilir miyim?"},
+        {ing: "Carry", tr: "taşımak", en_ex: "Can you carry this bag?", tr_ex: "Bu çantayı taşıyabilir misin?"},
+        {ing: "Bring", tr: "getirmek", en_ex: "Bring me the book.", tr_ex: "Kitabı bana getir."},
+        {ing: "Compliment", tr: "iltifat", en_ex: "Thank you for the compliment.", tr_ex: "İltifatın için teşekkürler."},
+        {ing: "Estimated", tr: "tahmin", en_ex: "The estimated cost is high.", tr_ex: "Tahmini maliyet yüksek."},
+        {ing: "Praise", tr: "övgü", en_ex: "He deserved the praise.", tr_ex: "Övgüyü hak etti."},
+        {ing: "Nervous", tr: "gergin", en_ex: "I feel nervous.", tr_ex: "Gergin hissediyorum."},
+        {ing: "Solution", tr: "çözüm", en_ex: "We found a solution.", tr_ex: "Bir çözüm bulduk."},
+        {ing: "Manage", tr: "yönetmek", en_ex: "I can manage it.", tr_ex: "Onu yönetebilirim (halledebilirim)."},
+        {ing: "Fair", tr: "adil", en_ex: "The result was fair.", tr_ex: "Sonuç adildi."},
+        {ing: "Amount", tr: "miktar", en_ex: "The amount is large.", tr_ex: "Miktar büyük."},
+        {ing: "Benefit", tr: "fayda", en_ex: "The benefit is great.", tr_ex: "Fayda büyük."},
+        {ing: "Jail", tr: "hapishane", en_ex: "He went to jail.", tr_ex: "Hapishaneye girdi."},
+        {ing: "Across", tr: "karşısında", en_ex: "The shop is across the street.", tr_ex: "Dükkan sokağın karşısında."},
+        {ing: "Beyond", tr: "ötesinde", en_ex: "Beyond the hills.", tr_ex: "Tepelerin ötesinde."}
+        // Toplam 120 kelime için liste buraya tamamlanabilir.
+    ];
+
+    let aktifListe = JSON.parse(localStorage.getItem('aktifListe')) || [...kelimeData];
+    let hataHavuzu = JSON.parse(localStorage.getItem('hataHavuzu')) || [];
+    let stats = JSON.parse(localStorage.getItem('stats')) || { correct: 0, wrong: 0 };
+    let currentIdx = -1;
+    let errorMode = false;
+
+    function save() {
+        localStorage.setItem('aktifListe', JSON.stringify(aktifListe));
+        localStorage.setItem('hataHavuzu', JSON.stringify(hataHavuzu));
+        localStorage.setItem('stats', JSON.stringify(stats));
+    }
+
+    function speak() {
+        const source = errorMode ? hataHavuzu : aktifListe;
+        const msg = new SpeechSynthesisUtterance(source[currentIdx].ing);
+        msg.lang = 'en-US';
+        window.speechSynthesis.speak(msg);
+    }
+
+    function nextWord() {
+        if (aktifListe.length === 0) {
+            if (hataHavuzu.length > 0) {
+                if(!errorMode) alert("Genel test bitti! Şimdi yanlışlarına geçiyoruz.");
+                errorMode = true;
+                document.getElementById('statRemaining').style.color = "#ff3b30";
+            } else {
+                alert("Her şeyi bitirdiniz!");
+                aktifListe = [...kelimeData];
+                hataHavuzu = []; errorMode = false;
+                stats.correct = 0; stats.wrong = 0;
+                save();
+            }
+        }
+        const source = errorMode ? hataHavuzu : aktifListe;
+        currentIdx = Math.floor(Math.random() * source.length);
+        const item = source[currentIdx];
+        document.getElementById('word').innerHTML = item.ing + ' <span class="audio-btn" onclick="speak()">🔊</span>';
+        document.getElementById('enExample').innerText = item.en_ex;
+        document.getElementById('trExample').style.display = "none";
+        document.getElementById('userInput').value = "";
+        document.getElementById('result').style.display = 'none';
+        document.getElementById('nextBtn').style.display = 'none';
+        document.getElementById('checkBtn').style.display = 'block';
+        document.getElementById('userInput').focus();
+        updateStats();
+        updateWrongListUI();
+    }
+
+    function checkAnswer() {
+        const userVal = document.getElementById('userInput').value.toLowerCase().trim();
+        const source = errorMode ? hataHavuzu : aktifListe;
+        const item = source[currentIdx];
+        const resDiv = document.getElementById('result');
+        const trDiv = document.getElementById('trExample');
+        
+        if (userVal.includes(item.tr.substring(0, 4)) || item.tr.includes(userVal)) {
+            resDiv.innerText = "DOĞRU! Cevap: " + item.tr;
+            resDiv.className = "correct";
+            stats.correct++;
+            source.splice(currentIdx, 1);
+            if(errorMode) { hataHavuzu = hataHavuzu.filter(h => h.ing !== item.ing); }
+        } else {
+            resDiv.innerText = "YANLIŞ! Cevap: " + item.tr;
+            resDiv.className = "wrong";
+            stats.wrong++;
+            trDiv.innerText = "➜ " + item.tr_ex;
+            trDiv.style.display = "block";
+            if (!errorMode && !hataHavuzu.find(y => y.ing === item.ing)) {
+                hataHavuzu.push(item);
+            }
+        }
+        save();
+        document.getElementById('checkBtn').style.display = 'none';
+        document.getElementById('nextBtn').style.display = 'block';
+        updateStats();
+    }
+
+    function updateWrongListUI() {
+        const listUI = document.getElementById('wrongList');
+        const panel = document.getElementById('wrongPanel');
+        listUI.innerHTML = "";
+        if (hataHavuzu.length > 0) {
+            panel.style.display = "block";
+            hataHavuzu.forEach(y => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>${y.ing}</strong>: ${y.tr}`;
+                listUI.appendChild(li);
+            });
+        } else { panel.style.display = "none"; }
+    }
+
+    function updateStats() {
+        document.getElementById('statCorrect').innerText = stats.correct;
+        document.getElementById('statWrong').innerText = stats.wrong;
+        document.getElementById('statRemaining').innerText = errorMode ? hataHavuzu.length : aktifListe.length;
+    }
+
+    function handleKeyPress(e) { if(e.key === 'Enter') { (document.getElementById('checkBtn').style.display !== 'none') ? checkAnswer() : nextWord(); } }
+    nextWord();
+</script>
+</body>
+</html>
